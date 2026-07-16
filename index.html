@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>エルタッチ 採用無人くん ― 要件定義・システム構成</title>
+<style>
+  @media (prefers-reduced-motion: reduce) {
+    * { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
+  }
+
+  :root {
+    --paper: #f6f5f0;
+    --paper-raised: #ffffff;
+    --ink: #20242b;
+    --ink-soft: #454b57;
+    --muted: #6b7280;
+    --line: #e1ddd2;
+    --line-soft: #ebe8de;
+    --accent: #2c4a7c;
+    --accent-ink: #ffffff;
+    --accent-soft: #e6ebf4;
+    --accent-soft-line: #c3d0e6;
+    --confirmed: #2f7d4f;
+    --confirmed-soft: #e3efe6;
+    --pending: #ab7a1f;
+    --pending-soft: #f4e9d0;
+    --shadow: 0 1px 2px rgba(32, 36, 43, 0.05), 0 10px 28px -14px rgba(32, 36, 43, 0.18);
+  }
+
+  :root[data-theme="dark"] {
+    --paper: #14171c;
+    --paper-raised: #1a1e24;
+    --ink: #e9eaec;
+    --ink-soft: #c1c5cc;
+    --muted: #8b93a1;
+    --line: #2b2f37;
+    --line-soft: #23262c;
+    --accent: #7c9cd6;
+    --accent-ink: #0e1420;
+    --accent-soft: #1e2836;
+    --accent-soft-line: #33415a;
+    --confirmed: #7cc596;
+    --confirmed-soft: #1c2c22;
+    --pending: #e0b45f;
+    --pending-soft: #322a18;
+    --shadow: 0 1px 2px rgba(0,0,0,0.4), 0 10px 28px -14px rgba(0,0,0,0.6);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --paper: #14171c;
+      --paper-raised: #1a1e24;
+      --ink: #e9eaec;
+      --ink-soft: #c1c5cc;
+      --muted: #8b93a1;
+      --line: #2b2f37;
+      --line-soft: #23262c;
+      --accent: #7c9cd6;
+      --accent-ink: #0e1420;
+      --accent-soft: #1e2836;
+      --accent-soft-line: #33415a;
+      --confirmed: #7cc596;
+      --confirmed-soft: #1c2c22;
+      --pending: #e0b45f;
+      --pending-soft: #322a18;
+      --shadow: 0 1px 2px rgba(0,0,0,0.4), 0 10px 28px -14px rgba(0,0,0,0.6);
+    }
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: "Hiragino Sans", "Yu Gothic UI", "Noto Sans JP", "Hiragino Kaku Gothic ProN", system-ui, sans-serif;
+    font-size: 16.5px;
+    line-height: 1.85;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
+  a { color: var(--accent); }
+
+  .page { max-width: 880px; margin: 0 auto; padding: 0 clamp(1.25rem, 4vw, 2rem); }
+
+  /* ---------- Masthead ---------- */
+  .masthead {
+    padding: 4rem 0 2.5rem;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 3rem;
+  }
+  .masthead-eyebrow {
+    display: flex; align-items: center; gap: 0.6rem;
+    font-size: 0.78rem; letter-spacing: 0.14em; text-transform: uppercase;
+    color: var(--muted); margin-bottom: 1.1rem;
+  }
+  .masthead-eyebrow .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+  .masthead h1 {
+    font-family: "Hiragino Mincho ProN", "YuMincho", "Noto Serif JP", serif;
+    font-weight: 600;
+    font-size: clamp(2rem, 4vw, 2.8rem);
+    line-height: 1.4;
+    margin: 0 0 1rem;
+    text-wrap: balance;
+  }
+  .masthead .sub { color: var(--ink-soft); font-size: 1.08rem; max-width: 58ch; margin: 0 0 1.6rem; }
+  .masthead-meta { display: flex; flex-wrap: wrap; gap: 0.5rem 1.4rem; font-size: 0.86rem; color: var(--muted); }
+  .masthead-meta strong { color: var(--ink-soft); font-weight: 600; }
+
+  /* ---------- Nav pills ---------- */
+  .jumpnav { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 1.6rem 0 0; }
+  .jumpnav a {
+    font-size: 0.82rem; text-decoration: none; color: var(--ink-soft);
+    background: var(--paper-raised); border: 1px solid var(--line);
+    padding: 0.4rem 0.85rem; border-radius: 999px;
+  }
+  .jumpnav a:hover { border-color: var(--accent-soft-line); color: var(--accent); }
+
+  /* ---------- Doc sections ---------- */
+  .doc-part { margin-bottom: 5rem; }
+  .doc-part-head { display: flex; align-items: baseline; gap: 0.9rem; margin-bottom: 0.5rem; }
+  .doc-part-head .kicker { font-size: 0.8rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); font-weight: 700; }
+  .doc-part-head h2 {
+    font-family: "Hiragino Mincho ProN", "YuMincho", "Noto Serif JP", serif;
+    font-size: 2rem; margin: 0;
+  }
+  .doc-part-desc { color: var(--muted); max-width: 62ch; margin: 0.5rem 0 2.4rem; font-size: 1rem; }
+
+  section.sub { margin-bottom: 3rem; scroll-margin-top: 1.5rem; }
+  section.sub h3 {
+    font-size: 1.3rem; font-weight: 700; margin: 0 0 1rem;
+    display: flex; align-items: center; gap: 0.6rem;
+  }
+  section.sub h3 .num {
+    font-family: ui-monospace, monospace; font-size: 0.78rem; color: var(--muted); font-weight: 500;
+  }
+  h4 { font-size: 1.05rem; font-weight: 700; margin: 1.6rem 0 0.6rem; }
+  p { max-width: 68ch; margin: 0.8rem 0; }
+  ul, ol { max-width: 66ch; padding-left: 1.4rem; }
+  li { margin: 0.45rem 0; }
+
+  /* ---------- Callouts ---------- */
+  .callout {
+    border: 1px solid var(--line); border-left: 4px solid var(--accent);
+    background: var(--paper-raised); border-radius: 10px;
+    padding: 1.2rem 1.4rem; margin: 1.3rem 0; max-width: 66ch;
+    box-shadow: var(--shadow);
+  }
+  .callout.pending { border-left-color: var(--pending); }
+  .callout .callout-title { font-weight: 700; font-size: 0.92rem; margin: 0 0 0.5rem; }
+  .callout p { margin: 0.35rem 0; max-width: none; font-size: 0.95rem; color: var(--ink-soft); }
+
+  /* ---------- Scenario cards ---------- */
+  .scenario-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.1rem; margin: 1.4rem 0; }
+  .scenario {
+    border: 1px solid var(--line); background: var(--paper-raised);
+    border-radius: 12px; padding: 1.3rem 1.4rem; box-shadow: var(--shadow);
+  }
+  .scenario h5 { margin: 0 0 0.6rem; font-size: 1rem; color: var(--accent); }
+  .scenario p { margin: 0; font-size: 0.93rem; color: var(--ink-soft); max-width: none; }
+
+  /* ---------- Tables ---------- */
+  .table-wrap { overflow-x: auto; margin: 1.2rem 0 1.8rem; border: 1px solid var(--line); border-radius: 12px; background: var(--paper-raised); }
+  table { border-collapse: collapse; width: 100%; font-size: 0.92rem; min-width: 480px; }
+  th, td { text-align: left; padding: 0.75rem 1rem; border-bottom: 1px solid var(--line-soft); vertical-align: top; }
+  thead th { font-size: 0.74rem; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); background: var(--paper); }
+  tbody tr:last-child td { border-bottom: none; }
+
+  /* ---------- Badges ---------- */
+  .badge {
+    display: inline-flex; align-items: center; gap: 0.3rem;
+    font-size: 0.72rem; font-weight: 700; letter-spacing: 0.02em;
+    padding: 0.18rem 0.6rem; border-radius: 999px; white-space: nowrap;
+  }
+  .badge-confirmed { background: var(--confirmed-soft); color: var(--confirmed); }
+  .badge-pending { background: var(--pending-soft); color: var(--pending); }
+  .badge-neutral { background: var(--accent-soft); color: var(--accent); }
+
+  /* ---------- Checklists ---------- */
+  .checklist { list-style: none; padding: 0; max-width: 66ch; }
+  .checklist li { display: flex; align-items: flex-start; gap: 0.7rem; padding: 0.55rem 0; border-bottom: 1px dashed var(--line); font-size: 0.97rem; }
+  .checklist li:last-child { border-bottom: none; }
+  .checklist .mark {
+    flex: none; width: 1.2rem; height: 1.2rem; border-radius: 5px;
+    display: flex; align-items: center; justify-content: center; font-size: 0.72rem; margin-top: 0.15rem;
+  }
+  .checklist li.done .mark { background: var(--confirmed); color: var(--paper-raised); }
+  .checklist li.open .mark { border: 1.5px solid var(--muted); color: transparent; }
+
+  .numlist { list-style: none; padding: 0; counter-reset: q; max-width: 66ch; }
+  .numlist li {
+    counter-increment: q; position: relative; padding: 0.6rem 0 0.6rem 2.4rem;
+    border-bottom: 1px dashed var(--line); font-size: 0.96rem;
+  }
+  .numlist li:last-child { border-bottom: none; }
+  .numlist li::before {
+    content: counter(q); position: absolute; left: 0; top: 0.6rem;
+    width: 1.7rem; height: 1.7rem; border-radius: 50%;
+    background: var(--accent-soft); color: var(--accent);
+    font-weight: 700; font-size: 0.85rem;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  /* ---------- Diagram ---------- */
+  .diagram {
+    display: flex; flex-direction: column; align-items: center; gap: 0.4rem;
+    margin: 1.6rem 0 2.2rem; padding: 1.8rem clamp(0.8rem, 3vw, 2.2rem);
+    background: var(--paper-raised); border: 1px solid var(--line); border-radius: 14px;
+    overflow-x: auto; box-shadow: var(--shadow);
+  }
+  .diagram-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 1rem; width: 100%; }
+  .dbox {
+    border: 1px solid var(--accent-soft-line); background: var(--accent-soft); color: var(--ink);
+    border-radius: 10px; padding: 0.8rem 1.1rem; font-size: 0.86rem; text-align: center;
+    min-width: 155px; line-height: 1.5;
+  }
+  .dbox strong { display: block; font-size: 0.92rem; margin-bottom: 0.2rem; }
+  .dbox span { color: var(--muted); font-size: 0.76rem; }
+  .dbox.core { background: var(--paper); border-color: var(--accent); border-width: 1.5px; }
+  .dbox.branch-ok { background: var(--confirmed-soft); border-color: var(--confirmed); }
+  .dbox.branch-check { background: var(--pending-soft); border-color: var(--pending); }
+  .dbox.branch-no { background: var(--paper); border-color: var(--muted); }
+  .dbox.module-on { background: var(--accent-soft); border-color: var(--accent); border-width: 1.5px; }
+  .dbox.module-off { background: var(--paper); border: 1.5px dashed var(--muted); color: var(--ink-soft); }
+  .darrow { color: var(--muted); font-size: 1.2rem; line-height: 1; }
+  .darrow-side { color: var(--muted); font-size: 0.86rem; }
+
+  /* ---------- Module toggle diagrams ---------- */
+  .flow-block { margin-bottom: 2rem; }
+  .flow-block h5 { font-size: 0.96rem; font-weight: 700; margin: 0 0 0.8rem; color: var(--ink-soft); }
+  .toggle-pair { display: flex; align-items: center; gap: 0.7rem; flex-wrap: wrap; justify-content: center; }
+  .toggle-or { font-size: 0.78rem; color: var(--muted); font-style: italic; }
+  .module-legend {
+    display: flex; gap: 1.6rem; flex-wrap: wrap; justify-content: center;
+    font-size: 0.82rem; color: var(--muted); margin: 0.4rem 0 2rem;
+  }
+  .module-legend .swatch { display: inline-flex; align-items: center; gap: 0.4rem; }
+  .module-legend .sw { width: 0.9rem; height: 0.9rem; border-radius: 4px; display: inline-block; }
+  .module-legend .sw.on { background: var(--accent-soft); border: 1.5px solid var(--accent); }
+  .module-legend .sw.off { background: var(--paper-raised); border: 1.5px dashed var(--muted); }
+
+  /* ---------- Pattern comparison table chips ---------- */
+  .chip-row { display: flex; gap: 0.3rem; flex-wrap: wrap; }
+  .chip {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 1.6rem; height: 1.6rem; border-radius: 6px; font-size: 0.78rem; font-weight: 700;
+  }
+  .chip.yes { background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent-soft-line); }
+  .chip.no { background: var(--paper); color: var(--muted); border: 1px dashed var(--line); }
+
+  /* ---------- Component / definition grid ---------- */
+  .def-grid { display: grid; grid-template-columns: minmax(150px, 230px) 1fr; gap: 0.7rem 1.4rem; max-width: 64ch; margin: 1.1rem 0; }
+  .def-grid dt { font-weight: 700; font-size: 0.95rem; }
+  .def-grid dd { margin: 0; color: var(--ink-soft); font-size: 0.95rem; }
+
+  hr.rule { border: none; border-top: 1px solid var(--line); margin: 3.5rem 0; }
+
+  .footer-note {
+    color: var(--muted); font-size: 0.84rem;
+    padding: 2.5rem 0 3.5rem; border-top: 1px solid var(--line); margin-top: 2rem;
+  }
+
+  ::selection { background: var(--accent-soft); color: var(--ink); }
+</style>
+</head>
+<body>
+
+<div class="page">
+  <header class="masthead">
+    <div class="masthead-eyebrow"><span class="dot"></span> エルタッチ 採用無人くん</div>
+    <h1>要件定義・システム構成のご説明</h1>
+    <p class="sub">応募受付から定着まで、AIが24時間365日フルサポートする採用DXプラットフォーム。フェーズ1（MVP）から将来的な拡張（AIコール・AI面接・担当者面談アシスト・AI定着支援・外部連携）まで、目的・使い方・仕組み・料金・活用技術をご説明します。</p>
+    <div class="masthead-meta">
+      <span><strong>作成日</strong> 2026-07-14</span>
+      <span><strong>更新日</strong> 2026-07-15（料金・技術スタックを追加）</span>
+      <span><strong>対象</strong> 全フェーズ（フェーズ1〜6）を含む要件定義・システム構成・料金</span>
+    </div>
+    <nav class="jumpnav">
+      <a href="#req-purpose">目的・概要</a>
+      <a href="#req-users">利用シーン</a>
+      <a href="#req-mvp">MVP機能</a>
+      <a href="#req-nonfunc">非機能要件</a>
+      <a href="#req-qa">確認事項</a>
+      <a href="#arch-overview">システム構成</a>
+      <a href="#arch-tech">技術方針</a>
+      <a href="#arch-phases">開発フェーズ</a>
+      <a href="#arch-security">データの取扱い</a>
+      <a href="#arch-qa">確認事項</a>
+      <a href="#price-model">料金体系</a>
+      <a href="#price-scale">ご利用料金目安</a>
+      <a href="#price-flow">契約パターン別の流れ</a>
+      <a href="#stack-tools">活用技術・外部連携</a>
+    </nav>
+  </header>
+
+  <!-- ============ REQUIREMENTS ============ -->
+  <div class="doc-part" id="requirements">
+    <div class="doc-part-head"><span class="kicker">要件定義</span><h2>何を、誰のために作るか</h2></div>
+    <p class="doc-part-desc">「AI採用ロボットシステム 全フロー資料」およびクライアント提供の全体像図をもとに整理しました。</p>
+
+    <section class="sub" id="req-purpose">
+      <h3><span class="num">1</span>システムの目的と概要</h3>
+      <h4>解決したい課題</h4>
+      <ul>
+        <li>応募後の一次対応（連絡・条件確認・面接調整）に採用担当者の時間がかかっている</li>
+        <li>良い応募者でも対応が遅れると他社に取られてしまう</li>
+        <li>今回の求人に合わない応募者が、活かされずそのまま終わっている</li>
+        <li>採用してもすぐ辞めてしまう（早期離職）ケースがあり、フォローが手薄になっている</li>
+      </ul>
+      <h4>やりたいこと</h4>
+      <p>応募〜面接〜入社後の定着まで、<strong>AIが24時間365日休まず一次対応する仕組み</strong>を作ります。応募者はいつでもAIとチャット形式でやり取りでき、採用担当者は「すぐ面接すべき人」「確認が必要な人」「今回は合わない人」を管理画面でひと目で確認できます。</p>
+      <div class="callout">
+        <p class="callout-title">大きな特長</p>
+        <p><strong>今の求人サイトや応募管理システム（ATS）を変える必要はありません。</strong>応募時に自動で送られる返信メール・SMS・LINEに専用リンクを入れるだけで導入できます。</p>
+        <p>合否の判定は、<strong>あらかじめ決めた条件と機械的に照らし合わせる仕組み</strong>にします。「なぜその判定になったのか」を常に説明できるようにするためです。</p>
+      </div>
+      <h4>他社サービスとの違い（競合調査より）</h4>
+      <p>同業他社・類似サービスを調査した結果、次の3点をまとめて提供しているサービスは見当たりませんでした。</p>
+      <ol>
+        <li>求人サイトやATSと直接つながずに、URL1つで導入できる点</li>
+        <li>応募〜面接〜入社後の定着まで、ひと続きでAIがカバーする点</li>
+        <li>AIの気分次第の判断ではなく、あらかじめ決めたルールで機械的に振り分ける点</li>
+      </ol>
+      <div class="callout pending">
+        <p class="callout-title">機能単位では競合が存在する領域も</p>
+        <p>「AIによる電話架電」「AIによる面接評価」「入社後の定着支援」はすでに類似サービスを出している会社があり、機能の有無よりも使いやすさ・料金・他機能との組み合わせで選んでいただく形になります。逆に「AIとのチャットによる本人確認・条件確認」は同様のサービスがあまり見当たらず、先行しやすい領域です。</p>
+      </div>
+    </section>
+
+    <section class="sub" id="req-users">
+      <h3><span class="num">2</span>ターゲットユーザーと主なユースケース</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>ユーザー</th><th>説明</th></tr></thead>
+          <tbody>
+            <tr><td>応募者</td><td>求人に応募した個人。スマホでAIとやり取りする</td></tr>
+            <tr><td>採用担当者</td><td>クライアント企業側で採用業務を行う担当者。管理画面を使う</td></tr>
+            <tr><td>運営</td><td>本サービスを複数のクライアント企業に提供する側</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="scenario-grid">
+        <div class="scenario">
+          <h5>深夜に応募してきた応募者</h5>
+          <p>22時に応募。自動返信のリンクからAIとチャットし、5分程度で「面接の日程調整に進みます」という案内まで完了する。</p>
+        </div>
+        <div class="scenario">
+          <h5>条件が微妙に合わない応募者</h5>
+          <p>必須条件は満たすが希望条件が一部合わない。「担当者が確認します」となり、翌営業日に電話ですり合わせる。</p>
+        </div>
+        <div class="scenario">
+          <h5>今回の求人に合わなかった応募者</h5>
+          <p>丁寧にお断りした上で、同意が得られれば他の求人や人材紹介につなげる。</p>
+        </div>
+        <div class="scenario">
+          <h5>採用担当者の朝のチェック</h5>
+          <p>出社して管理画面を開くと、昨夜の応募が「面接OK」「要確認」「見送り」に分類済み。要確認の人だけ対応すればよい。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="sub" id="req-mvp">
+      <h3><span class="num">3</span>機能要件（全体像とフェーズ計画）</h3>
+      <p class="lead" style="color:var(--muted);font-size:0.92rem;">一度にすべてを作るのではなく、優先度の高いものから段階的に開発します。まずフェーズ1（MVP）から着手します。</p>
+
+      <h4>フェーズ1（MVP）</h4>
+      <ol>
+        <li><strong>求人・質問の登録</strong>（管理画面）— 求人ごとに質問と合否条件（必須条件／妥協点／NG条件）を登録できる</li>
+        <li><strong>専用リンクの発行</strong> — 求人・応募者ごとの固有URLを自動返信に設置。<strong>有効期限は管理画面から変更可能（初期値3日間）</strong></li>
+        <li><strong>AIヒアリング</strong>（チャット形式）— 本人確認・案件確認・希望条件を2〜5分で確認。同意文面は標準テンプレートを企業ごとにカスタマイズ可能</li>
+        <li><strong>自動判定・振り分け</strong> — 有効応募／要確認／見送りの3分類に自動振り分け</li>
+        <li><strong>管理画面</strong> — 応募者一覧・判定理由の確認、担当者への通知</li>
+      </ol>
+
+      <h4>フェーズ2：AIコール</h4>
+      <ul>
+        <li><strong>未反応者フォロー</strong> — 専用リンクを一定時間クリックしていない応募者にAIが自動架電</li>
+        <li><strong>面接前後の連絡</strong> — 面接前リマインド・前日連絡・当日リマインドで無断キャンセルを防止</li>
+        <li><strong>キャンセル防止・日程変更対応・再応募促進</strong> — 予定が合わなくなった場合の再調整もAIが電話で対応</li>
+        <li>「要確認」判定時は、AIコールとは別に<strong>採用担当者本人が電話</strong>して内容確認・条件調整を行う</li>
+        <li>通話冒頭で「AIの自動音声であること」「録音すること」を必ず案内</li>
+      </ul>
+
+      <h4>フェーズ3：AI面接</h4>
+      <ul>
+        <li>自己紹介・志望理由・職務経験・退職理由・空白期間・勤怠・仕事内容の理解度・不安点をAIがヒアリング</li>
+        <li>発言内容だけでなく<strong>表情・態度も解析</strong>し、5項目（コミュニケーション／意欲・志望度／経験・スキル／論理性・理解力／定着可能性）で数値評価</li>
+        <li>終了後、要約・評価スコア・懸念点・推薦コメントを含む面接レポートを自動作成</li>
+      </ul>
+
+      <h4>フェーズ4：担当者面談アシスト</h4>
+      <ul>
+        <li><strong>AIノートテイカー</strong> — Zoom/Google Meet面談にAIが同席し録音・文字起こし。終了後に要約・懸念点・推薦コメントを自動生成</li>
+        <li><strong>リアルタイム面談コパイロット</strong> — 面談中に「まだ確認できていない項目」や「深掘りすべき点」を担当者の画面だけに表示</li>
+        <li>面談へのAI同席・録音は、応募者・面談相手双方から事前に同意を得る</li>
+      </ul>
+
+      <h4>フェーズ5：AI定着支援</h4>
+      <ul>
+        <li><strong>LINE相談窓口</strong> — 入社後の応募者がいつでも相談できる窓口</li>
+        <li><strong>定着フォロー</strong> — 定期的な声かけ・簡単なヒアリングを自動実施</li>
+        <li><strong>離職リスク分析</strong> — 回答内容・反応パターンからリスクを早期検知し、担当者へアラート</li>
+      </ul>
+
+      <h4>フェーズ6：外部連携・仕上げ</h4>
+      <ul>
+        <li><strong>カレンダー連携</strong>（Google/Outlook）— 面接日程の調整・登録を自動化</li>
+        <li><strong>ビジネスチャット連携</strong>（Slack/Teams等）— 担当者への通知経路として利用</li>
+        <li><strong>適性検査サービス「サクット」連携</strong> — 有効応募者へのAI適性検査案内を自動化</li>
+        <li><strong>人材紹介データベースとの本格連携</strong> — 見送り応募者のうち他求人を希望した人のマッチングを自動化</li>
+        <li>分析レポート機能 — 採用実績・定着率の可視化</li>
+      </ul>
+
+      <h4>運営（SaaS提供側）向けの管理機能</h4>
+      <p>ここまでの機能はすべて「クライアント企業の採用担当者」が使うものですが、それとは別に、<strong>本サービスを複数のクライアント企業に提供する運営側</strong>が使う管理機能も必要です。</p>
+      <ul>
+        <li><strong>クライアント企業の登録・初期設定</strong> — 新規利用企業の登録、求人・質問テンプレートの初期設定支援</li>
+        <li><strong>契約・プラン管理</strong> — 企業ごとの契約プラン、利用できる機能範囲の管理</li>
+        <li><strong>全体の利用状況監視</strong> — 各企業の利用量、AI呼び出しコストの急増などを横断的に確認</li>
+        <li><strong>システム全体の稼働監視</strong> — エラー発生状況・応答速度などサービス全体の健全性を監視</li>
+        <li><strong>クライアント対応・トラブルシューティング</strong> — 問い合わせ対応、権限を絞った状況確認</li>
+        <li><strong>運営内のアクセス権限管理</strong> — 運営スタッフごとに閲覧できる企業データを制限</li>
+      </ul>
+      <div class="callout">
+        <p>この管理機能自体は応募者・採用担当者の目には触れませんが、複数企業へ安定してサービスを提供し続けるため、<strong>フェーズ1と同じタイミングで最低限の土台（企業登録・データ分離の仕組み）を用意</strong>しておく必要があります。</p>
+      </div>
+    </section>
+
+    <section class="sub" id="req-nonfunc">
+      <h3><span class="num">4</span>非機能要件</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>項目</th><th>内容</th><th>なぜ必要か</th></tr></thead>
+          <tbody>
+            <tr><td>個人情報の保護</td><td>氏名・電話番号等は暗号化して保存</td><td>データ漏洩時も内容が読み取れないようにするため</td></tr>
+            <tr><td>同意の取得と記録</td><td>各種同意を明確に得て記録を残す</td><td>個人情報保護法を守り、トラブルを防ぐため</td></tr>
+            <tr><td>応答スピード</td><td>ヒアリング開始までストレスなく使える速さ</td><td>反応が遅いと応募者が離脱してしまうため</td></tr>
+            <tr><td>想定利用規模</td><td>月間数百人程度の応募を想定</td><td>サーバー規模の見積もりに影響するため</td></tr>
+            <tr><td>複数企業での利用</td><td>企業ごとにデータを完全分離</td><td>他社データが混ざらないようにするため</td></tr>
+            <tr><td>運用のしやすさ</td><td>質問・条件を担当者が管理画面から変更可能</td><td>求人は頻繁に変わるため、開発を待たず対応するため</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="sub" id="req-qa">
+      <h3><span class="num">5</span>確認・決定事項</h3>
+      <h4>確認済み</h4>
+      <ul class="checklist">
+        <li class="done"><span class="mark">✓</span>専用リンクの有効期限は管理画面から変更可能（初期値3日間）</li>
+        <li class="done"><span class="mark">✓</span>同意文面は標準テンプレート＋企業ごとカスタマイズ可能</li>
+        <li class="done"><span class="mark">✓</span>想定利用規模は月間数百人程度</li>
+        <li class="done"><span class="mark">✓</span>対象求人媒体はIndeed等の一般的な媒体を想定</li>
+      </ul>
+      <h4>引き続きご確認いただきたい事項</h4>
+      <ol class="numlist">
+        <li><strong>判定条件の細かさ</strong>: 「妥協点」はOK/NGのみで良いか、項目ごとの重み付けまで必要か</li>
+        <li><strong>通知の受け取り方</strong>: メールで十分か、Slack/Chatworkなど他手段も必要か</li>
+        <li><strong>他求人案内のタイミング</strong>: AIヒアリングのその場で同意確認する形で良いか</li>
+        <li><strong>フェーズ2以降の優先順位</strong>: AIコール・AI面接・AI定着支援のうち何から着手すべきか</li>
+        <li><strong>ブランド・見せ方</strong>: 応募者への表示名は「会社名」か「採用無人くん」か</li>
+      </ol>
+    </section>
+  </div>
+
+  <hr class="rule">
+
+  <!-- ============ ARCHITECTURE ============ -->
+  <div class="doc-part" id="architecture">
+    <div class="doc-part-head"><span class="kicker">システム構成</span><h2>どう作るか</h2></div>
+    <p class="doc-part-desc">要件定義に基づく、システム全体の構成・技術方針のご説明です。</p>
+
+    <section class="sub" id="arch-overview">
+      <h3><span class="num">1</span>全体の仕組み（イメージ）</h3>
+      <div class="diagram">
+        <div class="diagram-row"><div class="dbox"><strong>応募者</strong><span>求人に応募</span></div></div>
+        <div class="darrow">↓</div>
+        <div class="diagram-row"><div class="dbox core"><strong>自動返信メール</strong><span>専用リンク付き</span></div></div>
+        <div class="darrow">↓</div>
+        <div class="diagram-row"><div class="dbox core"><strong>AIヒアリング画面</strong><span>スマホで完結</span></div></div>
+        <div class="darrow">↓</div>
+        <div class="diagram-row"><div class="dbox core"><strong>判定エンジン</strong><span>あらかじめ決めた条件で自動判定</span></div></div>
+        <div class="darrow">↓</div>
+        <div class="diagram-row">
+          <div class="dbox branch-ok"><strong>有効応募</strong></div>
+          <div class="dbox branch-check"><strong>要確認</strong></div>
+          <div class="dbox branch-no"><strong>見送り</strong></div>
+        </div>
+        <div class="darrow">↓</div>
+        <div class="diagram-row"><div class="dbox core"><strong>管理画面</strong><span>採用担当者が確認・対応</span></div></div>
+      </div>
+      <p>応募者側は「専用リンクを開いて質問に答えるだけ」、採用担当者側は「管理画面で結果を見るだけ」という、双方にとってシンプルな体験を目指します。</p>
+    </section>
+
+    <section class="sub" id="arch-tech">
+      <h3><span class="num">2</span>技術的な考え方</h3>
+      <div class="def-grid">
+        <dt>クラウド基盤</dt>
+        <dd>Google社のクラウドサービス（Firebase / Google Cloud）を基盤に使用。安定稼働と複数企業への同時提供を重視。サーバー管理の手間を最小限にする仕組み（サーバーレス）で運用コストを抑える</dd>
+        <dt>AIの使い方</dt>
+        <dd>応募者との会話部分にはAI（大規模言語モデル）を使用。一方で<strong>合否判定自体はAIに任せず</strong>、事前に登録した条件と機械的に照合する。判定理由を常に説明できるようにするため</dd>
+        <dt>複数企業対応</dt>
+        <dd>1つのシステムを複数のクライアント企業に提供できるよう、企業ごとにデータを完全分離する設計</dd>
+      </div>
+    </section>
+
+    <section class="sub" id="arch-components">
+      <h3><span class="num">3</span>主要な構成要素</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>構成要素</th><th>役割</th></tr></thead>
+          <tbody>
+            <tr><td>応募者向け画面</td><td>専用リンクを開いた応募者が使う、スマホ完結のヒアリング画面</td></tr>
+            <tr><td>処理エンジン</td><td>判定ロジックの実行、AIとのやり取り、通知の送信を行う裏側の仕組み</td></tr>
+            <tr><td>データベース</td><td>応募者情報・求人情報・判定結果を安全に保存する場所</td></tr>
+            <tr><td>クライアント企業向け管理画面</td><td>採用担当者が求人設定や応募者対応を行う画面</td></tr>
+            <tr><td><strong>運営向け管理画面</strong>（新規）</td><td>運営側がクライアント企業の登録・契約プラン管理・全体の利用状況やシステム稼働状況の監視・サポート対応を行う画面。クライアント企業向け管理画面とは別の、権限の異なる画面として用意する</td></tr>
+            <tr><td>AI（外部サービス）</td><td>会話の案内・自由記述の読み取りに利用する外部AI技術</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p style="font-size:0.9rem;color:var(--muted);">複数のクライアント企業に同時にサービスを提供するため、企業ごとのデータを完全に分離した上で、運営側だけが全体を横断して見渡せる仕組みにします。</p>
+    </section>
+
+    <section class="sub" id="arch-phases">
+      <h3><span class="num">4</span>開発の進め方（フェーズ計画）</h3>
+      <p class="lead" style="color:var(--muted);font-size:0.92rem;">フェーズが進むごとに、システムに新しい構成要素が追加されていくイメージです。</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>フェーズ</th><th>内容</th><th>追加される仕組み</th></tr></thead>
+          <tbody>
+            <tr><td><span class="badge badge-confirmed">フェーズ1</span></td><td>専用リンク発行、AIヒアリング、自動判定、管理画面、<strong>運営向け管理画面の最低限の土台</strong>（MVP）</td><td>（3節の基本構成のみ）</td></tr>
+            <tr><td><span class="badge badge-neutral">フェーズ2</span></td><td>AIコール（電話での自動追客・連絡）</td><td>電話回線とAIをつなぐ仕組み</td></tr>
+            <tr><td><span class="badge badge-neutral">フェーズ3</span></td><td>AI面接（音声・映像による一次面接、評価スコア生成）</td><td>音声・映像のリアルタイムやり取り、表情・態度解析</td></tr>
+            <tr><td><span class="badge badge-neutral">フェーズ4</span></td><td>担当者面談アシスト（オンライン面談へのAI同席・記録・提案）</td><td>Zoom/Google MeetにAIを参加させる仕組み</td></tr>
+            <tr><td><span class="badge badge-neutral">フェーズ5</span></td><td>AI定着支援（LINE相談窓口、定期フォロー、離職リスク検知）</td><td>LINEとの連携</td></tr>
+            <tr><td><span class="badge badge-neutral">フェーズ6</span></td><td>外部サービス連携の自動化、人材紹介DBとの本格連携</td><td>各社の外部サービスとのつなぎ込み</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h4>フェーズ2：AIコールの技術的なポイント</h4>
+      <ul>
+        <li>電話をかける仕組みと、AIが会話をする仕組みを組み合わせて実現する</li>
+        <li>既存の代表電話番号（0120等のフリーダイヤル）は「かかってくる電話を無料で受けるための番号」という性質のため、AIコールの発信には別の番号を用意する。折り返し先は既存の番号を案内し、応募者から見た窓口は統一する</li>
+        <li>発信元の番号がどう表示されるか等、電話ならではの制約は実際に試作して確認した上で最終方式を決める</li>
+      </ul>
+
+      <h4>フェーズ4：担当者面談アシストの技術的なポイント</h4>
+      <ul>
+        <li>Zoom・Google MeetにAIを「参加者」として参加させ、会話をリアルタイムで聞き取り・文字起こしする技術を使う</li>
+        <li>ゼロから自社開発するのは現実的でないため、この用途に特化した既存の技術基盤（オープンソースのソフトウェア）を活用する</li>
+      </ul>
+      <div class="callout">
+        <p class="callout-title">技術的な実現性の確認について</p>
+        <p>実際に試作を行い、Google Meetの会議にAIを参加させ、発言者ごとに区別された文字起こしが取得できることを確認済みです（2026年7月14日実施）。実現性の面での大きな不安要素はありません。面接内容などの機微なデータは、なるべく自社の管理下にあるサーバー内で処理を完結させ、外部のクラウドサービスを経由しない構成にします（5節参照）。</p>
+      </div>
+    </section>
+
+    <section class="sub" id="arch-security">
+      <h3><span class="num">5</span>データの取扱い・セキュリティ</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>項目</th><th>内容</th></tr></thead>
+          <tbody>
+            <tr><td>個人情報の保護</td><td>氏名・電話番号・メールアドレス等は暗号化して保存</td></tr>
+            <tr><td>同意の管理</td><td>各種同意を明確に取得し、記録を残す</td></tr>
+            <tr><td>データの保管場所</td><td>面接の録音データ等の機微な情報は、なるべく自社管理下のサーバー内で処理（個人情報保護法上の「外国への提供」ルールへの対応）</td></tr>
+            <tr><td>利用履歴の記録</td><td>いつ誰が何に対応し、AIが何を判断したかを記録</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="sub" id="arch-qa">
+      <h3><span class="num">6</span>確認・決定していただきたい事項</h3>
+      <ol class="numlist">
+        <li><strong>エルタッチ本体とのつながり方</strong>: 既存の「エルタッチ」の管理画面・ログインと今回のシステムをどこまで統合するか（同じIDでログインできるようにするか、別々のままにするか）</li>
+        <li><strong>将来の利用規模の見通し</strong>: フェーズが進み機能が増えた場合の利用規模感（サーバー・AI利用コストの見積もりに影響）</li>
+      </ol>
+    </section>
+  </div>
+
+  <hr class="rule">
+
+  <!-- ============ PRICING ============ -->
+  <div class="doc-part" id="pricing">
+    <div class="doc-part-head"><span class="kicker">料金</span><h2>ご利用料金のご案内</h2></div>
+    <p class="doc-part-desc">①AIヒアリング／②AIコール／③AI面接／④AI定着は、まとめてではなく機能単位でも導入いただけるよう設計しています。以下は現時点の目安であり、正式な金額はご利用規模に応じて個別にお見積りします。</p>
+
+    <section class="sub" id="price-model">
+      <h3><span class="num">1</span>料金体系の考え方</h3>
+      <p>①AIヒアリングを含む<strong>基本プラン</strong>にまず入っていただき、②③④は必要な機能だけを<strong>追加機能（アドオン）</strong>として選んでいただく形にしています。</p>
+      <div class="def-grid">
+        <dt>基本プラン</dt>
+        <dd>専用リンク発行・AIヒアリング・自動判定・管理画面（クライアント企業側／運営側）を含む、必ずご利用いただく土台部分</dd>
+        <dt>追加機能（②③④）</dt>
+        <dd>ご利用量に応じた従量課金、または「月◯件まで込み」の定額プランからお選びいただけます</dd>
+        <dt>まとめてご利用の場合</dt>
+        <dd>複数の追加機能を同時にご契約いただく場合、合計額から割引を適用します</dd>
+      </div>
+      <div class="callout">
+        <p class="callout-title">なぜこの形にしているか</p>
+        <p>①〜④を必要な分だけ選べるようにすることで、まずは①AIヒアリングだけスモールスタートし、効果を見ながら②③④を追加していただくことができます。一方で、まとめてご利用いただくほど割引が効く設計にしており、全体を通してご利用いただくほどお得になります。</p>
+      </div>
+    </section>
+
+    <section class="sub" id="price-plans">
+      <h3><span class="num">2</span>基本プラン・追加機能</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>区分</th><th>内容</th><th>課金の単位</th><th>月額目安</th></tr></thead>
+          <tbody>
+            <tr><td><span class="badge badge-confirmed">基本プラン</span></td><td>①AIヒアリング、自動判定、管理画面一式（月300件までの応募を想定）</td><td>月額固定</td><td class="mono">¥50,000〜/月</td></tr>
+            <tr><td><span class="badge badge-neutral">追加機能</span></td><td>②AIコール（未反応者フォロー・面接前後の連絡等）</td><td>通話1件ごと</td><td class="mono">¥300〜500/件</td></tr>
+            <tr><td><span class="badge badge-neutral">追加機能</span></td><td>③AI面接（一次面接・評価スコア生成）</td><td>面接件数に応じたレートカード（下表）</td><td class="mono">¥500〜700/件</td></tr>
+            <tr><td><span class="badge badge-neutral">追加機能</span></td><td>④AI定着（LINE相談窓口・定着フォロー・離職リスク検知）</td><td>稼働中スタッフ1人・月ごと</td><td class="mono">¥300〜500/人・月</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p style="font-size:0.9rem;color:var(--muted);">担当者面談アシスト（フェーズ4）と、求人媒体との自動連携（メール解析・RPA等）は、ご利用状況によって費用が大きく変わるため、上記には含めず個別にお見積りします。</p>
+
+      <h4>③AI面接のレートカード</h4>
+      <p>派遣業界は求人数・応募者数が多い業態のため、月の上限を決めた定額プランではなく、<strong>件数が増えるほど1件あたりの単価が下がる</strong>従量課金にしています。上限がないため、想定より件数が多くなっても急に割高になることはありません。</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>当月の面接件数</th><th>単価</th></tr></thead>
+          <tbody>
+            <tr><td>〜100件</td><td class="mono">¥700/件</td></tr>
+            <tr><td>101〜300件</td><td class="mono">¥600/件</td></tr>
+            <tr><td>301件〜</td><td class="mono">¥500/件</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p style="font-size:0.9rem;color:var(--muted);">当月の合計件数が到達した段階の単価を、その月の全件に適用します（例: 当月250件の場合、250件すべてに¥600/件を適用）。</p>
+    </section>
+
+    <section class="sub" id="price-scale">
+      <h3><span class="num">3</span>ご利用イメージ・料金目安</h3>
+      <p>月間応募300件・AIコール150件・AI面接75件・定着フォロー対象50名を想定した場合の月額目安です（派遣企業様は実際にはこれを上回るケースもあり、その場合③はレートカードにより1件あたりの単価がさらに下がります）。</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>導入内容</th><th>月額目安（概算）</th></tr></thead>
+          <tbody>
+            <tr><td>基本プランのみ（①AIヒアリング）</td><td class="mono">¥50,000前後</td></tr>
+            <tr><td>①＋②（AIコールを追加）</td><td class="mono">¥110,000前後</td></tr>
+            <tr><td>①＋②＋③（AI面接まで追加）</td><td class="mono">¥165,000前後</td></tr>
+            <tr><td>①〜④すべて（バンドル割引適用後）</td><td class="mono">¥165,000前後</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p style="font-size:0.9rem;color:var(--muted);">④を追加してもバンドル割引により総額はほぼ変わりません。複数機能をまとめてご利用いただくほど、1機能あたりの実質コストはお得になります。</p>
+      <div class="callout pending">
+        <p class="callout-title">あくまで目安です</p>
+        <p>実際の金額は、ご利用件数・企業様ごとの契約条件により変動します。正式なお見積りは、想定ご利用規模をお伺いした上で別途ご案内します。</p>
+      </div>
+    </section>
+
+    <section class="sub" id="price-flow">
+      <h3><span class="num">4</span>契約パターン別の機能の流れ</h3>
+      <p>②③④を契約されない場合も、その工程がなくなるわけではありません。<strong>AIによる自動対応が、担当者による対応に置き換わる</strong>だけです。どこがAIで、どこが人手に切り替わるかを図で示します。</p>
+
+      <div class="module-legend">
+        <span class="swatch"><span class="sw on"></span>契約している場合（AIが自動対応）</span>
+        <span class="swatch"><span class="sw off"></span>契約していない場合（担当者が対応）</span>
+      </div>
+
+      <div class="flow-block">
+        <h5>①AIヒアリングで「要確認」と判定された場合</h5>
+        <div class="diagram">
+          <div class="diagram-row"><div class="dbox branch-check"><strong>要確認</strong><span>担当者へ通知</span></div></div>
+          <div class="darrow">↓</div>
+          <div class="diagram-row">
+            <div class="toggle-pair">
+              <div class="dbox module-on"><strong>②AIコールで一次確認</strong><span>②を契約の場合</span></div>
+              <div class="toggle-or">または</div>
+              <div class="dbox module-off"><strong>担当者が架電</strong><span>②を未契約の場合</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="flow-block">
+        <h5>①AIヒアリングで「有効応募」と判定された場合 〜 入社後まで</h5>
+        <div class="diagram">
+          <div class="diagram-row"><div class="dbox branch-ok"><strong>有効応募</strong></div></div>
+          <div class="darrow">↓</div>
+          <div class="diagram-row">
+            <div class="toggle-pair">
+              <div class="dbox module-on"><strong>③AI面接を実施</strong><span>③を契約の場合</span></div>
+              <div class="toggle-or">または</div>
+              <div class="dbox module-off"><strong>担当者が面談日程を調整</strong><span>③を未契約の場合</span></div>
+            </div>
+          </div>
+          <div class="darrow">↓</div>
+          <div class="diagram-row"><div class="dbox core"><strong>入社</strong></div></div>
+          <div class="darrow">↓</div>
+          <div class="diagram-row">
+            <div class="toggle-pair">
+              <div class="dbox module-on"><strong>④AI定着フォロー</strong><span>④を契約の場合</span></div>
+              <div class="toggle-or">または</div>
+              <div class="dbox module-off"><strong>フォローなし</strong><span>④を未契約の場合</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <p style="font-size:0.9rem;color:var(--muted);">「見送り」と判定された場合の他求人案内・人材紹介DBへの接続は、②③④の契約有無に関わらず共通の流れです。</p>
+
+      <h4>代表的な契約パターン</h4>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>①</th><th>②</th><th>③</th><th>④</th><th>要確認判定時</th><th>有効応募後</th><th>入社後</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><span class="chip yes">✓</span></td><td><span class="chip no">–</span></td><td><span class="chip no">–</span></td><td><span class="chip no">–</span></td>
+              <td>担当者が架電</td><td>担当者が面談調整</td><td>フォローなし</td>
+            </tr>
+            <tr>
+              <td><span class="chip yes">✓</span></td><td><span class="chip yes">✓</span></td><td><span class="chip no">–</span></td><td><span class="chip no">–</span></td>
+              <td>AIコールが一次確認</td><td>担当者が面談調整</td><td>フォローなし</td>
+            </tr>
+            <tr>
+              <td><span class="chip yes">✓</span></td><td><span class="chip no">–</span></td><td><span class="chip yes">✓</span></td><td><span class="chip no">–</span></td>
+              <td>担当者が架電</td><td>AI面接を実施</td><td>フォローなし</td>
+            </tr>
+            <tr>
+              <td><span class="chip yes">✓</span></td><td><span class="chip yes">✓</span></td><td><span class="chip yes">✓</span></td><td><span class="chip no">–</span></td>
+              <td>AIコールが一次確認</td><td>AI面接を実施</td><td>フォローなし</td>
+            </tr>
+            <tr>
+              <td><span class="chip yes">✓</span></td><td><span class="chip yes">✓</span></td><td><span class="chip yes">✓</span></td><td><span class="chip yes">✓</span></td>
+              <td>AIコールが一次確認</td><td>AI面接を実施</td><td>AI定着フォロー</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p style="font-size:0.9rem;color:var(--muted);">①AIヒアリングは基本プランに含まれるため、すべてのパターンで共通です。</p>
+    </section>
+  </div>
+
+  <hr class="rule">
+
+  <!-- ============ TECH STACK ============ -->
+  <div class="doc-part" id="stack">
+    <div class="doc-part-head"><span class="kicker">技術・外部連携</span><h2>活用する技術・外部サービス</h2></div>
+    <p class="doc-part-desc">自社ですべてを開発するのではなく、実績のある外部サービスを組み合わせることで、安定性を確保しながら開発スピードを高めます。</p>
+
+    <section class="sub" id="stack-tools">
+      <h3><span class="num">1</span>機能別に活用する技術・サービス</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>機能</th><th>活用する技術・サービス</th></tr></thead>
+          <tbody>
+            <tr><td>AIとの会話・文章の読み取り</td><td>OpenAI（生成AI）</td></tr>
+            <tr><td>②AIコール（自動音声架電）</td><td>Twilio（電話回線）＋ OpenAI（音声対話AI）</td></tr>
+            <tr><td>③AI面接（音声・映像認識）</td><td>OpenAI（音声認識・音声合成）</td></tr>
+            <tr><td>担当者面談アシスト（Zoom/Google Meet同席）</td><td>Vexa（オープンソース、自社ホストで運用しデータを外部に出さない構成）</td></tr>
+            <tr><td>④AI定着（入社後のご相談窓口）</td><td>LINE公式アカウント（Messaging API）</td></tr>
+            <tr><td>自動返信メール・通知</td><td>メール配信サービス</td></tr>
+            <tr><td>適性検査</td><td>サクット</td></tr>
+            <tr><td>面接日程調整</td><td>Google／Outlookカレンダー連携</td></tr>
+            <tr><td>担当者への通知</td><td>Slack／Teams等ビジネスチャット連携</td></tr>
+            <tr><td>求人媒体からの応募検知</td><td>媒体ごとの通知メール解析・メッセージ機能・専用連携ツールなど、媒体の仕様に応じた方式を組み合わせ</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="sub" id="stack-infra">
+      <h3><span class="num">2</span>インフラの考え方</h3>
+      <div class="def-grid">
+        <dt>クラウド基盤</dt>
+        <dd>Google社のクラウド（Firebase / Google Cloud）上に構築。利用量に応じて自動的に処理能力が拡大縮小するため、応募が急に増えても対応しやすい構成</dd>
+        <dt>複数企業への提供</dt>
+        <dd>1つの基盤で複数のクライアント企業にサービス提供しつつ、企業ごとにデータを完全に分離</dd>
+        <dt>機微データの扱い</dt>
+        <dd>面談の録音・文字起こしなど特に配慮が必要なデータは、自社の管理下にあるサーバー内で処理を完結させ、個人情報保護法上の「外国への提供」に該当しない構成にする</dd>
+      </div>
+    </section>
+  </div>
+
+  <p class="footer-note">エルタッチ 採用無人くん ― 要件定義・システム構成・料金のご説明（2026-07-14 作成／2026-07-15 更新）。ご不明点・追加のご要望があれば、お気軽にお問い合わせください。</p>
+</div>
+
+</body>
+</html>
